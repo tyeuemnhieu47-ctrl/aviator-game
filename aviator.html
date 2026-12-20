@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aviator — Crash Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800;1,900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #0e0e14;
+      --bg-header: #1b1c1d;
+      --bg-panel: #1b1c1d;
+      --bg-card: #141516;
+      --border-dim: #2c2d30;
+      --aviator-red: #e50539;
+      --aviator-green: #28a909;
+      --aviator-orange: #d07206;
+      --hist-blue: #34b4ff;
+      --hist-purple: #913ef8;
+      --hist-pink: #c017b4;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-app);
+      color: #ffffff;
+      overflow-x: hidden;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Hide scrollbars cleanly */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Rotating subtle sunburst rays behind canvas */
+    .sunburst-wrap {
+      position: absolute;
+      left: -60%;
+      bottom: -95%;
+      width: 220%;
+      height: 280%;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+    .sunburst-rays {
+      width: 100%;
+      height: 100%;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(255, 255, 255, 0.035) 0deg 10deg,
+        transparent 10deg 22.5deg
+      );
+      border-radius: 50%;
+      animation: spinRays 65s linear infinite;
+      transform-origin: center center;
+    }
+    @keyframes spinRays {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Progress bar for waiting phase */
+    .wait-progress {
+      transition: width 80ms linear;
+    }
+
+    /* Cashed out row highlight */
+    .row-cashed {
+      background: rgba(40, 169, 9, 0.16);
+      border: 1px solid rgba(40, 169, 9, 0.42);
+    }
+
+    /* Toast notification */
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+  </style>
+</head>
+<body class="bg-[#0e0e14] text-white min-h-screen flex flex-col items-center">
+  <!-- Mobile-first centered shell -->
+  <div class="w-full max-w-[460px] min-h-screen bg-[#0e0e14] flex flex-col relative shadow-2xl shadow-black/80">
+
+    <!-- =========================================================
+         1. HEADER
+         ========================================================= -->
+    <header class="h-12 px-3 bg-[#1b1c1d] border-b border-[#2c2d30] flex items-center justify-between sticky top-0 z-40">
+      <!-- Aviator Logo -->
+      <div class="flex items-center gap-1 select-none">
+        <span class="text-[22px] font-black italic tracking-tight text-[#e50539] leading-none" style="font-style: italic;">
+          Aviator
+        </span>
+      </div>
+
+      <!-- User, Balance & Menu -->
+      <div class="flex items-center gap-1.5">
+        <!-- Logged-in User Badge -->
+        <button
+          id="userBadgeBtn"
+          type="button"
+          class="flex items-center gap-1 px-2 py-1 rounded-full bg-[#141516] border border-[#2c2d30] hover:border-[#e50539]/60 active:scale-95 transition cursor-pointer max-w-[115px]"
+          title="Tài khoản / Đăng xuất"
+        >
+          <svg class="w-3.5 h-3.5 text-[#e50539] shrink-0" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z" />
+          </svg>
+          <span id="headerUsername" class="text-[11px] font-bold text-neutral-200 truncate">Khách</span>
+          <span id="adminBadge" class="hidden text-[9px] font-black px-1 py-0.5 rounded bg-amber-400 text-black leading-none shrink-0">AD</span>
+        </button>
+
+        <button
+          id="balanceBtn"
+          type="button"
+          class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#141516] border border-[#2c2d30] cursor-default"
+          title="Số dư tài khoản"
+        >
+          <span id="balanceText" class="text-[13px] font-bold text-[#28a909] tabular">1,000,000</span>
+          <span class="text-[10px] font-semibold text-neutral-300">VND</span>
+        </button>
+
+        <button
+          id="menuBtn"
+          type="button"
+          class="w-8 h-8 rounded-full flex items-center justify-center text-neutral-300 hover:bg-[#2c2d30] active:scale-95 transition cursor-pointer"
+          aria-label="Menu"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dropdown Menu -->
+    <div id="menuDropdown" class="hidden fixed top-12 right-auto ml-auto z-50 w-60 bg-[#1f2023] border border-[#34363a] rounded-2xl shadow-2xl p-3 space-y-2" style="right: max(8px, calc(50% - 222px));">
+      <div class="flex items-center justify-between px-2.5 py-2 rounded-xl bg-[#141516] border border-[#2c2d30]">
+        <div class="min-w-0">
+          <div class="text-[10px] text-neutral-400">Đang đăng nhập</div>
+          <div class="flex items-center gap-1.5">
+            <div id="menuUsername" class="text-xs font-extrabold text-white truncate">Khách</div>
+            <span id="menuAdminBadge" class="hidden text-[9px] font-black px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40">ADMIN</span>
+          </div>
+        </div>
+        <button id="logoutBtn" type="button" class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#e50539]/15 hover:bg-[#e50539]/30 text-[#ff4d73] border border-[#e50539]/40 transition cursor-pointer">
+          Đăng xuất
+        </button>
+      </div>
+      <div class="flex items-center justify-between px-2 py-1.5 rounded-xl bg-[#141516]">
+        <span class="text-xs font-medium text-neutral-300">Âm thanh</span>
+        <button id="soundToggleBtn" type="button" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#28a909]/20 text-[#28a909] border border-[#28a909]/40 cursor-pointer">
+          BẬT
+        </button>
+      </div>
+      <button
+        id="openAdminBtn"
+        type="button"
+        class="hidden w-full py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 text-xs font-extrabold transition cursor-pointer"
+      >
+        ⚙️ Bảng điều khiển Admin
+      </button>
+    </div>
+
+    <!-- =========================================================
+         2. MULTIPLIER HISTORY BAR (LỊCH SỬ VÒNG CHƠI)
+         ========================================================= -->
+    <section class="relative px-2 py-1.5 bg-[#0e0e14] flex items-center gap-1.5 z-30">
+      <div id="historyStrip" class="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 pr-1">
+        <!-- Populated by JS -->
+      </div>
+
+      <button
+        id="historyToggleBtn"
+        type="button"
+        class="shrink-0 w-9 h-6 rounded-full bg-[#25262a] hover:bg-[#32343a] border border-[#3a3c42] flex items-center justify-center text-neutral-300 text-xs font-bold cursor-pointer"
+        aria-label="Lịch sử Vòng chơi"
+      >
+        •••
+      </button>
+
+      <!-- Expandable History Grid Dropdown -->
+      <div
+        id="historyDropdown"
+        class="hidden absolute left-2 right-2 top-full mt-1 bg-[#1b1c1d] border border-[#2c2d30] rounded-2xl p-3 shadow-2xl z-40"
+      >
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-neutral-200">Lịch sử Vòng chơi</span>
+          <button id="closeHistoryBtn" type="button" class="text-neutral-400 hover:text-white text-xs font-bold px-2 py-0.5 rounded-full bg-[#2c2d30] cursor-pointer">
+            Đóng
+          </button>
+        </div>
+        <div id="historyGrid" class="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. MAIN GAME ARENA (CANVAS)
+         ========================================================= -->
+    <main class="px-2 space-y-2 pb-6 flex-1">
+      <div id="arena" class="relative w-full h-[250px] sm:h-[268px] rounded-2xl overflow-hidden bg-[#0e0e14] border border-[#232428] select-none">
+        <!-- Subtle rotating radial sunburst from bottom-left -->
+        <div class="sunburst-wrap">
+          <div class="sunburst-rays"></div>
+        </div>
+
+        <!-- Radial red glow that intensifies at higher multipliers -->
+        <div id="arenaGlow" class="absolute inset-0 pointer-events-none opacity-40 transition-opacity duration-500"
+             style="background: radial-gradient(circle at 25% 85%, rgba(229, 5, 57, 0.25), transparent 60%);">
+        </div>
+
+        <!-- Curve + Plane Canvas -->
+        <canvas id="gameCanvas" class="relative z-10 w-full h-full block"></canvas>
+
+        <!-- Center Multiplier / Crash / Waiting Overlay -->
+        <div class="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
+          <!-- Flying / Crashed Multiplier -->
+          <div id="multiplierOverlay" class="flex flex-col items-center">
+            <span id="flewAwayText" class="hidden text-[18px] font-bold tracking-wide text-white uppercase mb-0.5 drop-shadow">
+              ĐÃ BAY ĐI!
+            </span>
+            <span id="multiplierText" class="text-[54px] sm:text-[62px] font-black leading-none tracking-tight text-white tabular drop-shadow-[0_4px_18px_rgba(0,0,0,0.85)]">
+              1.00x
+            </span>
+          </div>
+
+          <!-- Waiting Phase -->
+          <div id="waitingOverlay" class="hidden flex flex-col items-center gap-2.5">
+            <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1b1c1d]/80 border border-[#e50539]/40">
+              <span class="w-2 h-2 rounded-full bg-[#e50539] animate-pulse"></span>
+              <span class="text-[11px] font-bold text-[#e50539] tracking-widest uppercase">SPRIBE · OFFICIAL</span>
+            </div>
+            <div class="text-[15px] font-bold tracking-wide text-neutral-100 uppercase">
+              ĐANG CHỜ VÒNG TIẾP THEO...
+            </div>
+            <div class="w-44 h-1.5 rounded-full bg-[#2c2d30] overflow-hidden">
+              <div id="waitProgressBar" class="wait-progress h-full bg-[#e50539] rounded-full" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-right overlapping player avatars + count -->
+        <div class="absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1.5 bg-black/55 backdrop-blur-sm border border-white/10 rounded-full pl-1 pr-2.5 py-0.5 pointer-events-none">
+          <div class="flex -space-x-2">
+            <span class="w-5 h-5 rounded-full bg-gradient-to-br from-emerald-400 to-teal-700 border border-[#0e0e14] text-[9px] font-bold flex items-center justify-center">A</span>
+            <span class="w-5 h-5 rounded-full bg-gradient-to-br from-amber-400 to-orange-700 border border-[#0e0e14] text-[9px] font-bold flex items-center justify-center">K</span>
+            <span class="w-5 h-5 rounded-full bg-gradient-to-br from-sky-400 to-indigo-700 border border-[#0e0e14] text-[9px] font-bold flex items-center justify-center">M</span>
+          </div>
+          <span id="arenaPlayerCount" class="text-[11px] font-bold text-neutral-100 tabular">0</span>
+        </div>
+      </div>
+
+      <!-- =========================================================
+           4. BETTING PANEL (BẢNG CƯỢC)
+           ========================================================= -->
+      <section class="bg-[#1b1c1d] border border-[#2c2d30] rounded-2xl p-2.5 space-y-2.5">
+        <!-- Segmented Toggle: Cược / Tự động -->
+        <div class="flex items-center justify-center">
+          <div class="inline-flex bg-[#141516] rounded-full p-0.5 border border-[#2c2d30]">
+            <button id="tabManual" type="button" class="px-5 py-1 rounded-full text-[12px] font-semibold bg-[#2c2d30] text-white transition cursor-pointer">
+              Cược
+            </button>
+            <button id="tabAuto" type="button" class="px-5 py-1 rounded-full text-[12px] font-semibold text-neutral-400 hover:text-white transition cursor-pointer">
+              Tự động
+            </button>
+          </div>
+        </div>
+
+        <!-- Main Controls Row -->
+        <div class="flex items-stretch gap-2.5">
+          <!-- Left: Amount stepper + presets -->
+          <div class="w-[46%] flex flex-col justify-between gap-1.5">
+            <div class="flex items-center justify-between bg-[#0e0e14] border border-[#2c2d30] rounded-full px-1.5 py-1">
+              <button id="minusBtn" type="button" class="w-6 h-6 rounded-full bg-[#2c2d30] hover:bg-[#3a3b40] text-neutral-200 font-bold text-sm flex items-center justify-center active:scale-90 transition cursor-pointer">
+                −
+              </button>
+              <input
+                id="betInput"
+                type="text"
+                inputmode="numeric"
+                value="25,000"
+                class="w-full bg-transparent text-center text-[14px] font-extrabold text-white tabular focus:outline-none px-1"
+              />
+              <button id="plusBtn" type="button" class="w-6 h-6 rounded-full bg-[#2c2d30] hover:bg-[#3a3b40] text-neutral-200 font-bold text-sm flex items-center justify-center active:scale-90 transition cursor-pointer">
+                +
+              </button>
+            </div>
+
+            <!-- Preset chips -->
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-preset="25000" class="preset-btn py-1 rounded-full bg-[#141516] hover:bg-[#25262a] border border-[#2c2d30] text-[11px] font-bold text-neutral-300 tabular active:scale-95 transition cursor-pointer">
+                25,000
+              </button>
+              <button type="button" data-preset="50000" class="preset-btn py-1 rounded-full bg-[#141516] hover:bg-[#25262a] border border-[#2c2d30] text-[11px] font-bold text-neutral-300 tabular active:scale-95 transition cursor-pointer">
+                50,000
+              </button>
+              <button type="button" data-preset="100000" class="preset-btn py-1 rounded-full bg-[#141516] hover:bg-[#25262a] border border-[#2c2d30] text-[11px] font-bold text-neutral-300 tabular active:scale-95 transition cursor-pointer">
+                100,000
+              </button>
+              <button type="button" data-preset="500000" class="preset-btn py-1 rounded-full bg-[#141516] hover:bg-[#25262a] border border-[#2c2d30] text-[11px] font-bold text-neutral-300 tabular active:scale-95 transition cursor-pointer">
+                500,000
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Big Action Button -->
+          <button
+            id="actionBtn"
+            type="button"
+            class="flex-1 rounded-2xl bg-[#28a909] border border-[#b2f2a3]/60 shadow-[0_0_20px_rgba(40,169,9,0.28)] flex flex-col items-center justify-center px-2 py-3 active:scale-[0.98] transition cursor-pointer"
+          >
+            <span id="actionLabel" class="text-[17px] font-extrabold uppercase tracking-wide text-white leading-tight">
+              Cược
+            </span>
+            <span id="actionSub" class="text-[14px] font-bold text-white/95 tabular mt-0.5">
+              25,000 VND
+            </span>
+          </button>
+        </div>
+
+        <!-- Auto Controls (Hidden in manual tab) -->
+        <div id="autoControls" class="hidden pt-2 border-t border-[#2c2d30] grid grid-cols-2 gap-2.5 text-xs">
+          <div class="flex items-center justify-between bg-[#141516] border border-[#2c2d30] rounded-xl px-2.5 py-2">
+            <span class="text-neutral-300 font-semibold">Tự động cược</span>
+            <button id="autoBetToggle" type="button" class="w-10 h-5 rounded-full bg-[#2c2d30] p-0.5 transition cursor-pointer flex items-center">
+              <span id="autoBetKnob" class="w-4 h-4 rounded-full bg-white transition-transform"></span>
+            </button>
+          </div>
+          <div class="flex items-center justify-between bg-[#141516] border border-[#2c2d30] rounded-xl px-2.5 py-2 gap-2">
+            <span class="text-neutral-300 font-semibold shrink-0">Rút ở</span>
+            <div class="flex items-center gap-0.5">
+              <input
+                id="autoCashoutInput"
+                type="number"
+                step="0.1"
+                min="1.1"
+                max="100"
+                value="2.00"
+                class="w-14 bg-[#0e0e14] border border-[#2c2d30] rounded-lg px-1.5 py-0.5 text-right font-bold text-white tabular focus:outline-none focus:border-[#28a909]"
+              />
+              <span class="text-neutral-400 font-bold">x</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           5. LIVE BETS & LEADERBOARD PANEL (DANH SÁCH CƯỢC)
+           ========================================================= -->
+      <section class="bg-[#1b1c1d] border border-[#2c2d30] rounded-2xl p-2.5 space-y-2.5">
+        <!-- Tabs -->
+        <div class="grid grid-cols-3 bg-[#141516] rounded-full p-0.5 border border-[#2c2d30] text-[12px] font-semibold">
+          <button type="button" data-list-tab="all" class="list-tab-btn py-1 rounded-full bg-[#2c2d30] text-white transition cursor-pointer">
+            Tất cả cược
+          </button>
+          <button type="button" data-list-tab="prev" class="list-tab-btn py-1 rounded-full text-neutral-400 hover:text-white transition cursor-pointer">
+            Trước đó
+          </button>
+          <button type="button" data-list-tab="top" class="list-tab-btn py-1 rounded-full text-neutral-400 hover:text-white transition cursor-pointer">
+            Dẫn đầu
+          </button>
+        </div>
+
+        <!-- Summary Bar -->
+        <div class="flex items-center justify-between px-1">
+          <div class="flex items-center gap-2">
+            <div class="flex -space-x-2">
+              <span class="w-6 h-6 rounded-full bg-emerald-600 border-2 border-[#1b1c1d] text-[10px] font-bold flex items-center justify-center">T</span>
+              <span class="w-6 h-6 rounded-full bg-indigo-600 border-2 border-[#1b1c1d] text-[10px] font-bold flex items-center justify-center">H</span>
+              <span class="w-6 h-6 rounded-full bg-rose-600 border-2 border-[#1b1c1d] text-[10px] font-bold flex items-center justify-center">L</span>
+            </div>
+            <div>
+              <div id="betCountSummary" class="text-[12px] font-extrabold text-white tabular leading-tight">0/0 Cược</div>
+              <div class="text-[10px] text-neutral-400">Trực tuyến</div>
+            </div>
+          </div>
+
+          <div class="text-right">
+            <div id="totalWinSummary" class="text-[14px] font-extrabold text-white tabular leading-tight">0</div>
+            <div class="text-[10px] text-neutral-400">Tổng số tiền thắng cược VND</div>
+          </div>
+        </div>
+
+        <!-- Table Header -->
+        <div class="grid grid-cols-12 text-[10px] font-semibold text-neutral-400 px-2">
+          <div class="col-span-4">Người chơi</div>
+          <div class="col-span-3 text-right">Cược VND</div>
+          <div class="col-span-2 text-center">X</div>
+          <div class="col-span-3 text-right">Thắng VND</div>
+        </div>
+
+        <!-- Rows -->
+        <div id="betsList" class="space-y-1 max-h-[290px] overflow-y-auto no-scrollbar pr-0.5">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Win/Info Toast -->
+    <div
+      id="toast"
+      class="pointer-events-none fixed top-14 left-1/2 -translate-x-1/2 z-50 opacity-0 -translate-y-2 px-4 py-2 rounded-full bg-[#28a909] border border-[#b2f2a3]/70 text-white text-xs font-extrabold shadow-xl whitespace-nowrap"
+    >
+      Bạn đã rút tiền!
+    </div>
+
+    <!-- =========================================================
+         6. AUTH MODAL (ĐĂNG NHẬP / ĐĂNG KÝ)
+         ========================================================= -->
+    <div
+      id="authModal"
+      class="hidden fixed inset-0 z-50 bg-[#0e0e0e]/95 backdrop-blur-md flex items-center justify-center p-4"
+    >
+      <div class="w-full max-w-[390px] bg-[#1b1b1b] border border-[#2c2d30] rounded-3xl p-5 shadow-2xl shadow-black/80 space-y-4">
+        <!-- Brand Header -->
+        <div class="text-center space-y-1">
+          <div class="text-[32px] font-black italic tracking-tight text-[#e50539] leading-none">
+            Aviator
+          </div>
+          <p class="text-xs text-neutral-400">Đăng nhập hoặc tạo tài khoản mới để lưu số dư & lịch sử</p>
+        </div>
+
+        <!-- Tabs -->
+        <div class="grid grid-cols-2 bg-[#0e0e0e] rounded-full p-1 border border-[#2c2d30] text-xs font-bold">
+          <button
+            id="authTabLogin"
+            type="button"
+            class="py-2 rounded-full bg-[#e50539] text-white transition cursor-pointer"
+          >
+            Đăng nhập
+          </button>
+          <button
+            id="authTabRegister"
+            type="button"
+            class="py-2 rounded-full text-neutral-400 hover:text-white transition cursor-pointer"
+          >
+            Đăng ký
+          </button>
+        </div>
+
+        <!-- Error Message -->
+        <div
+          id="authError"
+          class="hidden rounded-xl bg-[#e50539]/15 border border-[#e50539]/50 text-[#ff8aa3] text-xs font-semibold px-3 py-2 text-center"
+        ></div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="space-y-3" novalidate>
+          <div class="space-y-1">
+            <label for="loginUsername" class="text-[11px] font-semibold text-neutral-300">Tên đăng nhập</label>
+            <input
+              id="loginUsername"
+              type="text"
+              autocomplete="username"
+              placeholder="Nhập tên đăng nhập..."
+              class="w-full rounded-xl bg-[#0e0e0e] border border-[#2c2d30] focus:border-[#e50539] px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none transition"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="loginPassword" class="text-[11px] font-semibold text-neutral-300">Mật khẩu</label>
+            <input
+              id="loginPassword"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Nhập mật khẩu..."
+              class="w-full rounded-xl bg-[#0e0e0e] border border-[#2c2d30] focus:border-[#e50539] px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none transition"
+            />
+          </div>
+          <button
+            type="submit"
+            class="w-full py-2.5 rounded-xl bg-[#e50539] hover:bg-[#ff184e] text-white text-sm font-extrabold uppercase tracking-wide shadow-lg shadow-[#e50539]/30 active:scale-[0.98] transition cursor-pointer"
+          >
+            Đăng nhập
+          </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="hidden space-y-3" novalidate>
+          <div class="space-y-1">
+            <label for="regUsername" class="text-[11px] font-semibold text-neutral-300">Tên đăng nhập</label>
+            <input
+              id="regUsername"
+              type="text"
+              autocomplete="username"
+              placeholder="Chọn tên đăng nhập..."
+              class="w-full rounded-xl bg-[#0e0e0e] border border-[#2c2d30] focus:border-[#e50539] px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none transition"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="regPassword" class="text-[11px] font-semibold text-neutral-300">Mật khẩu</label>
+            <input
+              id="regPassword"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Tối thiểu 4 ký tự..."
+              class="w-full rounded-xl bg-[#0e0e0e] border border-[#2c2d30] focus:border-[#e50539] px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none transition"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="regConfirmPassword" class="text-[11px] font-semibold text-neutral-300">Xác nhận mật khẩu</label>
+            <input
+              id="regConfirmPassword"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Nhập lại mật khẩu..."
+              class="w-full rounded-xl bg-[#0e0e0e] border border-[#2c2d30] focus:border-[#e50539] px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none transition"
+            />
+          </div>
+          <button
+            type="submit"
+            class="w-full py-2.5 rounded-xl bg-[#28a909] hover:bg-[#2fc30c] text-white text-sm font-extrabold uppercase tracking-wide shadow-lg shadow-[#28a909]/25 active:scale-[0.98] transition cursor-pointer"
+          >
+            Đăng ký
+          </button>
+        </form>
+
+        <!-- Guest Quick Entry -->
+        <div class="pt-2 border-t border-[#2c2d30] text-center">
+          <button
+            id="guestPlayBtn"
+            type="button"
+            class="text-xs font-semibold text-neutral-400 hover:text-white underline underline-offset-4 transition cursor-pointer"
+          >
+            Vào chơi ngay (Khách)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         7. ADMIN PANEL MODAL
+         ========================================================= -->
+    <div
+      id="adminModal"
+      class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div class="w-full max-w-[390px] bg-[#1b1c1d] border border-amber-400/40 rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-lg">👑</span>
+            <h2 class="text-sm font-black uppercase tracking-wider text-amber-300">Admin Panel</h2>
+          </div>
+          <button id="closeAdminBtn" type="button" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#2c2d30] hover:bg-[#3a3b40] text-neutral-200 cursor-pointer">
+            Đóng
+          </button>
+        </div>
+
+        <!-- Set Balance for any user -->
+        <div class="bg-[#141516] border border-[#2c2d30] rounded-2xl p-3 space-y-2.5">
+          <div class="text-xs font-bold text-neutral-200">Cộng / Chỉnh số dư tài khoản</div>
+          <input
+            id="adminTargetUser"
+            type="text"
+            placeholder="Tên tài khoản (mặc định: Toan)"
+            class="w-full rounded-xl bg-[#0e0e14] border border-[#2c2d30] focus:border-amber-400 px-3 py-2 text-xs text-white focus:outline-none"
+          />
+          <input
+            id="adminAmountInput"
+            type="number"
+            placeholder="Số tiền VND"
+            value="1000000"
+            class="w-full rounded-xl bg-[#0e0e14] border border-[#2c2d30] focus:border-amber-400 px-3 py-2 text-xs text-white tabular focus:outline-none"
+          />
+          <div class="grid grid-cols-2 gap-2">
+            <button id="adminAddBalanceBtn" type="button" class="py-2 rounded-xl bg-[#28a909] hover:bg-[#2fc30c] text-white text-xs font-extrabold cursor-pointer">
+              + Cộng tiền
+            </button>
+            <button id="adminSetBalanceBtn" type="button" class="py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold cursor-pointer">
+              Đặt số dư
+            </button>
+          </div>
+        </div>
+
+        <!-- Force Next Crash Point -->
+        <div class="bg-[#141516] border border-[#2c2d30] rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-neutral-200">Tùy chỉnh hệ số X (điểm bay)</div>
+            <button id="adminClearCrashBtn" type="button" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2c2d30] hover:bg-[#3a3b40] text-neutral-300 cursor-pointer">
+              Ngẫu nhiên
+            </button>
+          </div>
+          <div class="flex gap-2">
+            <input
+              id="adminForceCrashInput"
+              type="number"
+              step="0.01"
+              min="1.00"
+              max="1000"
+              placeholder="VD: 5.00"
+              class="flex-1 rounded-xl bg-[#0e0e14] border border-[#2c2d30] focus:border-[#e50539] px-3 py-2 text-xs text-white tabular focus:outline-none"
+            />
+            <button id="adminForceCrashBtn" type="button" class="px-4 py-2 rounded-xl bg-[#e50539] hover:bg-[#ff184e] text-white text-xs font-extrabold cursor-pointer">
+              Áp dụng
+            </button>
+          </div>
+          <div class="grid grid-cols-6 gap-1">
+            <button type="button" data-force-x="1.00" class="admin-x-preset py-1 rounded-lg bg-[#0e0e14] hover:bg-[#25262a] border border-[#2c2d30] text-[10px] font-bold text-[#34b4ff] tabular cursor-pointer">1.0x</button>
+            <button type="button" data-force-x="1.50" class="admin-x-preset py-1 rounded-lg bg-[#0e0e14] hover:bg-[#25262a] border border-[#2c2d30] text-[10px] font-bold text-[#34b4ff] tabular cursor-pointer">1.5x</button>
+            <button type="button" data-force-x="2.00" class="admin-x-preset py-1 rounded-lg bg-[#0e0e14] hover:bg-[#25262a] border border-[#2c2d30] text-[10px] font-bold text-[#913ef8] tabular cursor-pointer">2.0x</button>
+            <button type="button" data-force-x="5.00" class="admin-x-preset py-1 rounded-lg bg-[#0e0e14] hover:bg-[#25262a] border border-[#2c2d30] text-[10px] font-bold text-[#913ef8] tabular cursor-pointer">5.0x</button>
+            <button type="button" data-force-x="10.00" class="admin-x-preset py-1 rounded-lg bg-[#0e0e14] hover:bg-[#25262a] border border-[#2c2d30] text-[10px] font-bold text-[#c017b4] tabular cursor-pointer">10x</button>
+            <button type="button" data-force-x="50.00" class="admin-x-preset py-1 rounded-lg bg-[#0e0e14] hover:bg-[#25262a] border border-[#2c2d30] text-[10px] font-bold text-[#c017b4] tabular cursor-pointer">50x</button>
+          </div>
+          <div id="adminForceCrashStatus" class="text-[11px] text-neutral-400">Chưa đặt (đang chạy ngẫu nhiên)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & STORAGE
+    // =========================================================================
+    const STORAGE_KEYS = {
+      USERS: 'aviator_users',
+      CURRENT_USER: 'aviator_current_user',
+      GUEST_BALANCE: 'aviator_guest_balance',
+      HISTORY: 'aviator_history_v1',
+      MUTED: 'aviator_muted_v1',
+    };
+
+    const WAIT_DURATION_MS = 4500;
+    const CRASH_PAUSE_MS = 2800;
+    const GUEST_START_BALANCE = 1000000;
+
+    let memoryUsers = {};
+    let lastListRender = 0;
+
+    function loadUsers() {
+      let users = {};
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.USERS);
+        users = raw ? JSON.parse(raw) : { ...memoryUsers };
+      } catch {
+        users = { ...memoryUsers };
+      }
+      if (!users || typeof users !== 'object') users = {};
+      // Default Admin account
+      if (!users.Toan) {
+        users.Toan = { password: 'Toan', balance: 10000000, isAdmin: true };
+      } else {
+        users.Toan.isAdmin = true;
+      }
+      memoryUsers = { ...users };
+      return users;
+    }
+
+    function saveUsers(users) {
+      memoryUsers = { ...users };
+      try {
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+      } catch {}
+    }
+
+    function loadCurrentUser() {
+      try {
+        return localStorage.getItem(STORAGE_KEYS.CURRENT_USER) || null;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveCurrentUser(username) {
+      try {
+        if (username) localStorage.setItem(STORAGE_KEYS.CURRENT_USER, username);
+        else localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+      } catch {}
+    }
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.HISTORY);
+        const arr = raw ? JSON.parse(raw) : null;
+        if (Array.isArray(arr) && arr.length > 0) return arr;
+      } catch {}
+      return [1.42, 1.89, 1.49, 1.83, 1.21, 1.20, 1.00, 11.33, 2.36, 1.73, 4.08, 3.04];
+    }
+
+    function saveHistory() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history.slice(0, 40)));
+      } catch {}
+    }
+
+    // =========================================================================
+    // 2. SOUND ENGINE (WEB AUDIO API)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.humOsc = null;
+        this.humGain = null;
+        try {
+          this.muted = localStorage.getItem(STORAGE_KEYS.MUTED) === 'true';
+        } catch {
+          this.muted = false;
+        }
+      }
+
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      startHum() {
+        if (this.muted) return;
+        this.ensure();
+        if (!this.ctx || this.humOsc) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+          gain.gain.setValueAtTime(0.03, this.ctx.currentTime);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start();
+          this.humOsc = osc;
+          this.humGain = gain;
+        } catch {}
+      }
+
+      updateHum(mult) {
+        if (!this.humOsc || !this.ctx) return;
+        const freq = Math.min(520, 140 + (mult - 1) * 35);
+        this.humOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.08);
+      }
+
+      stopHum() {
+        if (this.humOsc) {
+          try {
+            this.humOsc.stop();
+            this.humOsc.disconnect();
+          } catch {}
+          this.humOsc = null;
+          this.humGain = null;
+        }
+      }
+
+      playCashout() {
+        if (this.muted) return;
+        this.ensure();
+        if (!this.ctx) return;
+        [523.25, 659.25, 783.99].forEach((f, i) => {
+          const now = this.ctx.currentTime + i * 0.07;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        });
+      }
+
+      playCrash() {
+        if (this.muted) return;
+        this.ensure();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.35);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // =========================================================================
+    // 3. STATE
+    // =========================================================================
+    const state = {
+      currentUser: loadCurrentUser(),
+      balance: GUEST_START_BALANCE,
+      betAmount: 25000,
+      phase: 'waiting',
+      phaseStartTime: performance.now(),
+      multiplier: 1.0,
+      crashPoint: 2.0,
+      forcedCrashPoint: null,
+      planeAwayOffset: 0,
+      hasActiveBet: false,
+      hasQueuedBet: false,
+      cashedOutThisRound: false,
+      autoBet: false,
+      autoCashout: 2.0,
+      history: loadHistory(),
+      players: [],
+      prevPlayers: [],
+      topPlayers: [],
+      activeListTab: 'all',
+      totalCrowdPlayers: 1420,
+      targetCrowdPlayers: 1420,
+      crowdCashedOut: 0,
+      crowdTotalWin: 0,
+    };
+
+    function saveBalance() {
+      if (state.currentUser) {
+        const users = loadUsers();
+        if (users[state.currentUser]) {
+          users[state.currentUser].balance = state.balance;
+          saveUsers(users);
+        }
+      } else {
+        try {
+          localStorage.setItem(STORAGE_KEYS.GUEST_BALANCE, String(state.balance));
+        } catch {}
+      }
+    }
+
+    // =========================================================================
+    // 4. DOM REFERENCES
+    // =========================================================================
+    const el = {
+      userBadgeBtn: document.getElementById('userBadgeBtn'),
+      headerUsername: document.getElementById('headerUsername'),
+      adminBadge: document.getElementById('adminBadge'),
+      balanceBtn: document.getElementById('balanceBtn'),
+      balanceText: document.getElementById('balanceText'),
+      menuBtn: document.getElementById('menuBtn'),
+      menuDropdown: document.getElementById('menuDropdown'),
+      menuUsername: document.getElementById('menuUsername'),
+      menuAdminBadge: document.getElementById('menuAdminBadge'),
+      logoutBtn: document.getElementById('logoutBtn'),
+      soundToggleBtn: document.getElementById('soundToggleBtn'),
+      openAdminBtn: document.getElementById('openAdminBtn'),
+      historyStrip: document.getElementById('historyStrip'),
+      historyToggleBtn: document.getElementById('historyToggleBtn'),
+      historyDropdown: document.getElementById('historyDropdown'),
+      closeHistoryBtn: document.getElementById('closeHistoryBtn'),
+      historyGrid: document.getElementById('historyGrid'),
+      arena: document.getElementById('arena'),
+      canvas: document.getElementById('gameCanvas'),
+      multiplierOverlay: document.getElementById('multiplierOverlay'),
+      flewAwayText: document.getElementById('flewAwayText'),
+      multiplierText: document.getElementById('multiplierText'),
+      waitingOverlay: document.getElementById('waitingOverlay'),
+      waitProgressBar: document.getElementById('waitProgressBar'),
+      arenaPlayerCount: document.getElementById('arenaPlayerCount'),
+      tabManual: document.getElementById('tabManual'),
+      tabAuto: document.getElementById('tabAuto'),
+      minusBtn: document.getElementById('minusBtn'),
+      plusBtn: document.getElementById('plusBtn'),
+      betInput: document.getElementById('betInput'),
+      presetBtns: Array.from(document.querySelectorAll('.preset-btn')),
+      actionBtn: document.getElementById('actionBtn'),
+      actionLabel: document.getElementById('actionLabel'),
+      actionSub: document.getElementById('actionSub'),
+      autoControls: document.getElementById('autoControls'),
+      autoBetToggle: document.getElementById('autoBetToggle'),
+      autoBetKnob: document.getElementById('autoBetKnob'),
+      autoCashoutInput: document.getElementById('autoCashoutInput'),
+      listTabBtns: Array.from(document.querySelectorAll('.list-tab-btn')),
+      betCountSummary: document.getElementById('betCountSummary'),
+      totalWinSummary: document.getElementById('totalWinSummary'),
+      betsList: document.getElementById('betsList'),
+      toast: document.getElementById('toast'),
+      authModal: document.getElementById('authModal'),
+      authTabLogin: document.getElementById('authTabLogin'),
+      authTabRegister: document.getElementById('authTabRegister'),
+      authError: document.getElementById('authError'),
+      loginForm: document.getElementById('loginForm'),
+      loginUsername: document.getElementById('loginUsername'),
+      loginPassword: document.getElementById('loginPassword'),
+      registerForm: document.getElementById('registerForm'),
+      regUsername: document.getElementById('regUsername'),
+      regPassword: document.getElementById('regPassword'),
+      regConfirmPassword: document.getElementById('regConfirmPassword'),
+      guestPlayBtn: document.getElementById('guestPlayBtn'),
+      adminModal: document.getElementById('adminModal'),
+      closeAdminBtn: document.getElementById('closeAdminBtn'),
+      adminTargetUser: document.getElementById('adminTargetUser'),
+      adminAmountInput: document.getElementById('adminAmountInput'),
+      adminAddBalanceBtn: document.getElementById('adminAddBalanceBtn'),
+      adminSetBalanceBtn: document.getElementById('adminSetBalanceBtn'),
+      adminForceCrashInput: document.getElementById('adminForceCrashInput'),
+      adminForceCrashBtn: document.getElementById('adminForceCrashBtn'),
+      adminClearCrashBtn: document.getElementById('adminClearCrashBtn'),
+      adminForceCrashStatus: document.getElementById('adminForceCrashStatus'),
+      adminXPresetBtns: Array.from(document.querySelectorAll('.admin-x-preset')),
+    };
+
+    const ctx = el.canvas.getContext('2d');
+
+    // =========================================================================
+    // 5. HELPERS & UI RENDERERS
+    // =========================================================================
+    const fmt = (n) => new Intl.NumberFormat('en-US').format(Math.floor(Number(n) || 0));
+
+    function getHistColor(val) {
+      if (val >= 10) return '#c017b4';
+      if (val >= 2) return '#913ef8';
+      return '#34b4ff';
+    }
+
+    function renderHistory() {
+      const stripHtml = state.history
+        .slice(0, 18)
+        .map(
+          (val) =>
+            `<span class="shrink-0 text-[11px] font-bold tabular px-2 py-0.5 rounded-full bg-[#141516] border border-[#2c2d30]" style="color:${getHistColor(val)}">${Number(val).toFixed(2)}x</span>`
+        )
+        .join('');
+      el.historyStrip.innerHTML = stripHtml;
+      el.historyGrid.innerHTML = state.history
+        .map(
+          (val) =>
+            `<span class="text-[11px] font-bold tabular px-2.5 py-1 rounded-full bg-[#141516] border border-[#2c2d30]" style="color:${getHistColor(val)}">${Number(val).toFixed(2)}x</span>`
+        )
+        .join('');
+    }
+
+    function renderBalance() {
+      el.balanceText.textContent = fmt(state.balance);
+    }
+
+    function renderActionButton() {
+      if (state.phase === 'flying' && state.hasActiveBet && !state.cashedOutThisRound) {
+        const cashVal = Math.floor(state.betAmount * state.multiplier);
+        el.actionBtn.className = 'flex-1 rounded-2xl bg-[#d07206] border border-amber-200/70 shadow-[0_0_20px_rgba(208,114,6,0.38)] flex flex-col items-center justify-center px-2 py-3 active:scale-[0.98] transition cursor-pointer';
+        el.actionLabel.textContent = 'Rút tiền';
+        el.actionSub.textContent = `${fmt(cashVal)} VND`;
+      } else if (state.hasQueuedBet || (state.phase === 'waiting' && state.hasActiveBet)) {
+        el.actionBtn.className = 'flex-1 rounded-2xl bg-[#e50539] border border-rose-200/70 shadow-[0_0_20px_rgba(229,5,57,0.35)] flex flex-col items-center justify-center px-2 py-3 active:scale-[0.98] transition cursor-pointer';
+        el.actionLabel.textContent = 'Hủy';
+        el.actionSub.textContent = state.hasQueuedBet ? 'Đợi vòng sau' : `${fmt(state.betAmount)} VND`;
+      } else {
+        el.actionBtn.className = 'flex-1 rounded-2xl bg-[#28a909] border border-[#b2f2a3]/60 shadow-[0_0_20px_rgba(40,169,9,0.28)] flex flex-col items-center justify-center px-2 py-3 active:scale-[0.98] transition cursor-pointer';
+        el.actionLabel.textContent = 'Cược';
+        el.actionSub.textContent = `${fmt(state.betAmount)} VND`;
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
+      el.toast.textContent = msg;
+      el.toast.className = isError
+        ? 'pointer-events-none fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#e50539] border border-rose-200/70 text-white text-xs font-extrabold shadow-xl whitespace-nowrap opacity-100 translate-y-0'
+        : 'pointer-events-none fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#28a909] border border-[#b2f2a3]/70 text-white text-xs font-extrabold shadow-xl whitespace-nowrap opacity-100 translate-y-0';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.style.opacity = '0';
+      }, 2200);
+    }
+
+    function applyUserSession(username, isGuest) {
+      el.authModal.classList.add('hidden');
+      if (isGuest || !username) {
+        state.currentUser = null;
+        saveCurrentUser(null);
+        try {
+          const gb = localStorage.getItem(STORAGE_KEYS.GUEST_BALANCE);
+          state.balance = gb !== null ? Number(gb) : GUEST_START_BALANCE;
+        } catch {
+          state.balance = GUEST_START_BALANCE;
+        }
+        el.headerUsername.textContent = 'Khách';
+        el.menuUsername.textContent = 'Khách';
+        el.adminBadge.classList.add('hidden');
+        el.menuAdminBadge.classList.add('hidden');
+        el.openAdminBtn.classList.add('hidden');
+      } else {
+        const users = loadUsers();
+        const user = users[username] || { balance: 0, isAdmin: false };
+        state.currentUser = username;
+        saveCurrentUser(username);
+        state.balance = Number(user.balance) || 0;
+        const isAdmin = Boolean(user.isAdmin || username === 'Toan');
+        el.headerUsername.textContent = username;
+        el.menuUsername.textContent = username;
+        el.adminBadge.classList.toggle('hidden', !isAdmin);
+        el.menuAdminBadge.classList.toggle('hidden', !isAdmin);
+        el.openAdminBtn.classList.toggle('hidden', !isAdmin);
+      }
+      renderBalance();
+      renderHistory();
+      renderActionButton();
+    }
+
+    // =========================================================================
+    // 7. SIMULATED PLAYERS (Random 1,200 - 3,400+)
+    // =========================================================================
+    function randomMaskedName() {
+      const chars = 'abcdefghklmnprstuv0123456789';
+      const first = chars[Math.floor(Math.random() * chars.length)];
+      const last = chars[Math.floor(Math.random() * chars.length)];
+      return `${first}***${last}`;
+    }
+
+    function spawnSimulatedPlayers() {
+      const count = 22 + Math.floor(Math.random() * 14);
+      const baseStakes = [10000, 15000, 20000, 25000, 35000, 50000, 75000, 100000, 150000, 200000, 300000, 500000, 1000000, 2000000, 2500000];
+      const avatars = ['bg-emerald-600', 'bg-sky-600', 'bg-amber-600', 'bg-purple-600', 'bg-rose-600', 'bg-teal-600', 'bg-indigo-600', 'bg-orange-600'];
+
+      // Biến động tự nhiên: tăng/giảm nhẹ so với vòng trước (giữ trong khoảng 180 - 3,800)
+      const prevTarget = state.targetCrowdPlayers || state.totalCrowdPlayers || 1420;
+      const drift = Math.floor((Math.random() - 0.48) * 320); // dao động khoảng -150 đến +165
+      state.targetCrowdPlayers = Math.max(180, Math.min(3800, prevTarget + drift));
+      // Lúc mới vào vòng chờ, bắt đầu khoảng 20% rồi tăng dần lên đủ
+      state.totalCrowdPlayers = Math.max(15, Math.floor(state.targetCrowdPlayers * (0.15 + Math.random() * 0.15)));
+      state.crowdCashedOut = 0;
+      state.crowdTotalWin = 0;
+
+      state.players = Array.from({ length: count }, (_, i) => {
+        const base = baseStakes[Math.floor(Math.random() * baseStakes.length)];
+        const jitter = Math.random() < 0.35 ? Math.floor(Math.random() * 5) * 5000 : 0;
+        const stake = base + jitter;
+        const targetMult = Number((1.08 + Math.pow(Math.random(), 1.9) * 18).toFixed(2));
+        return {
+          id: `bot_${i}_${Date.now()}`,
+          name: randomMaskedName(),
+          avatarBg: avatars[Math.floor(Math.random() * avatars.length)],
+          stake,
+          targetMult,
+          cashoutMult: null,
+          win: 0,
+          isMe: false,
+        };
+      });
+    }
+
+    function renderBetsList() {
+      let rows = [];
+      if (state.activeListTab === 'all') rows = state.players;
+      else if (state.activeListTab === 'prev') rows = state.prevPlayers;
+      else rows = state.topPlayers;
+
+      const cashedCount = state.players.filter((p) => p.cashoutMult !== null).length;
+      const myBonus = state.hasActiveBet || state.hasQueuedBet ? 1 : 0;
+      const totalPlayers = state.totalCrowdPlayers + myBonus;
+      const displayCashed = Math.min(totalPlayers, state.crowdCashedOut + cashedCount);
+      const rowWinSum = state.players.reduce((sum, p) => sum + (p.win || 0), 0);
+      const totalWin = state.crowdTotalWin + rowWinSum;
+
+      el.betCountSummary.textContent = `${fmt(displayCashed)}/${fmt(totalPlayers)} Cược`;
+      el.totalWinSummary.textContent = fmt(totalWin);
+      el.arenaPlayerCount.textContent = fmt(Math.max(0, totalPlayers - displayCashed));
+
+      if (rows.length === 0) {
+        el.betsList.innerHTML = `<div class="text-center text-xs text-neutral-500 py-6">Chưa có dữ liệu</div>`;
+        return;
+      }
+
+      el.betsList.innerHTML = rows
+        .slice(0, 30)
+        .map((p) => {
+          const isWin = p.cashoutMult !== null;
+          const rowClass = isWin ? 'row-cashed' : 'bg-[#141516] border border-[#232428]';
+          const xColor = isWin ? getHistColor(p.cashoutMult) : '#737373';
+          return `
+            <div class="grid grid-cols-12 items-center px-2 py-1.5 rounded-xl text-[11px] ${rowClass}">
+              <div class="col-span-4 flex items-center gap-1.5 min-w-0">
+                <span class="w-5 h-5 rounded-full ${p.avatarBg} text-[9px] font-bold flex items-center justify-center shrink-0">
+                  ${p.isMe ? '★' : p.name.charAt(0)}
+                </span>
+                <span class="truncate font-semibold ${p.isMe ? 'text-amber-300' : 'text-neutral-200'}">${p.name}</span>
+              </div>
+              <div class="col-span-3 text-right font-semibold text-neutral-200 tabular">${fmt(p.stake)}</div>
+              <div class="col-span-2 text-center font-bold tabular" style="color:${xColor}">
+                ${isWin ? `${p.cashoutMult.toFixed(2)}x` : '—'}
+              </div>
+              <div class="col-span-3 text-right font-bold tabular ${isWin ? 'text-[#28a909]' : 'text-neutral-500'}">
+                ${isWin ? fmt(p.win) : '—'}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 8. CANVAS & GAME LOOP
+    // =========================================================================
+    function resizeCanvas() {
+      const rect = el.arena.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      el.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      el.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function generateCrashPoint() {
+      if (state.forcedCrashPoint !== null) {
+        const val = state.forcedCrashPoint;
+        state.forcedCrashPoint = null;
+        if (el.adminForceCrashStatus) {
+          el.adminForceCrashStatus.textContent = 'Chưa đặt (đang chạy ngẫu nhiên)';
+        }
+        return val;
+      }
+      const r = Math.random();
+      if (r < 0.04) return 1.0;
+      const raw = 0.96 / (1 - r);
+      return Number(Math.min(1000, Math.max(1.01, raw)).toFixed(2));
+    }
+
+    function drawPlane(x, y, angle) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.scale(1.05, 1.05);
+      ctx.shadowColor = 'rgba(229, 5, 57, 0.75)';
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = '#e50539';
+      ctx.fillStyle = '#e50539';
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Fuselage outline (thân máy bay nét rỗng kiểu Aviator)
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-24, 5);
+      ctx.lineTo(-10, -1);
+      ctx.lineTo(18, -3);
+      ctx.quadraticCurveTo(25, -3, 25, 2);
+      ctx.quadraticCurveTo(24, 8, 12, 9);
+      ctx.lineTo(-22, 11);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Tail fin (đuôi đứng phía sau)
+      ctx.beginPath();
+      ctx.moveTo(-22, 5);
+      ctx.lineTo(-27, -7);
+      ctx.lineTo(-17, -7);
+      ctx.lineTo(-13, 1);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Main bottom/rear wing (cánh đỏ đặc)
+      ctx.beginPath();
+      ctx.moveTo(-14, 1);
+      ctx.lineTo(-12, -11);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(3, 5);
+      ctx.closePath();
+      ctx.fill();
+
+      // Speed notches on wing (3 vạch nhỏ bên trái cánh)
+      ctx.fillStyle = '#0e0e14';
+      ctx.fillRect(-13.5, -5, 4, 1.8);
+      ctx.fillRect(-13.5, -1.5, 4, 1.8);
+
+      // Cockpit canopy (buồng lái)
+      ctx.strokeStyle = '#e50539';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -3);
+      ctx.lineTo(6, -10);
+      ctx.lineTo(15, -3);
+      ctx.stroke();
+
+      // Landing strut / tail skid (chân đuôi)
+      ctx.beginPath();
+      ctx.moveTo(-20, 11);
+      ctx.lineTo(-25, 16);
+      ctx.stroke();
+
+      // Signature "X" on fuselage
+      ctx.fillStyle = '#e50539';
+      ctx.font = '900 10px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('X', 12, 3.5);
+
+      // Spinning propeller (cánh quạt quay ở mũi)
+      const spin = Math.sin(performance.now() * 0.045) * 0.35 + 1;
+      ctx.save();
+      ctx.translate(26.5, 2.5);
+      ctx.fillStyle = '#ff1c4f';
+      ctx.beginPath();
+      ctx.ellipse(0, -10 * spin, 2.3, 11 * spin, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 10 * spin, 2.3, 11 * spin, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawScene() {
+      const w = el.arena.clientWidth;
+      const h = el.arena.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      if (state.phase === 'waiting') return;
+
+      const padLeft = 18;
+      const padBottom = 18;
+      const progress = Math.min(1, Math.log(Math.max(1, state.multiplier)) / Math.log(12));
+      const endX = padLeft + (w - padLeft - 46) * (0.12 + 0.82 * progress) + state.planeAwayOffset;
+      const endY = h - padBottom - (h - padBottom - 44) * (0.08 + 0.82 * Math.pow(progress, 0.82)) - state.planeAwayOffset * 0.5;
+
+      const ctrlX = padLeft + (endX - padLeft) * 0.62;
+      const ctrlY = h - padBottom;
+
+      if (state.phase === 'flying') {
+        // Red area fill under curve
+        const grad = ctx.createLinearGradient(0, endY, 0, h);
+        grad.addColorStop(0, 'rgba(229, 5, 57, 0.42)');
+        grad.addColorStop(1, 'rgba(229, 5, 57, 0.04)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, h - padBottom);
+        ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+        ctx.lineTo(endX, h - padBottom);
+        ctx.closePath();
+        ctx.fill();
+
+        // Red curve stroke
+        ctx.strokeStyle = '#e50539';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(padLeft, h - padBottom);
+        ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
+        ctx.stroke();
+      }
+
+      drawPlane(endX, endY, -0.24);
+    }
+
+    function placeBetNow() {
+      if (state.betAmount <= 0) return;
+      if (state.balance < state.betAmount) {
+        showToast('Không đủ số dư!', true);
+        return;
+      }
+      state.balance -= state.betAmount;
+      saveBalance();
+      renderBalance();
+      state.hasActiveBet = true;
+      state.cashedOutThisRound = false;
+      state.players.unshift({
+        id: 'me',
+        name: state.currentUser || 'Bạn',
+        avatarBg: 'bg-amber-500',
+        stake: state.betAmount,
+        targetMult: state.autoCashout,
+        cashoutMult: null,
+        win: 0,
+        isMe: true,
+      });
+      renderBetsList();
+      renderActionButton();
+    }
+
+    function cancelQueuedOrActiveBet() {
+      if (state.phase === 'waiting' && state.hasActiveBet) {
+        state.balance += state.betAmount;
+        saveBalance();
+        renderBalance();
+        state.hasActiveBet = false;
+        state.players = state.players.filter((p) => !p.isMe);
+        renderBetsList();
+      } else if (state.hasQueuedBet) {
+        state.hasQueuedBet = false;
+      }
+      renderActionButton();
+    }
+
+    function cashoutNow() {
+      if (state.phase !== 'flying' || !state.hasActiveBet || state.cashedOutThisRound) return;
+      state.cashedOutThisRound = true;
+      const mult = Number(state.multiplier.toFixed(2));
+      const win = Math.floor(state.betAmount * mult);
+      state.balance += win;
+      saveBalance();
+      renderBalance();
+      sound.playCashout();
+
+      const me = state.players.find((p) => p.isMe);
+      if (me) {
+        me.cashoutMult = mult;
+        me.win = win;
+      }
+      state.topPlayers.push({
+        id: `top_${Date.now()}`,
+        name: state.currentUser || 'Bạn',
+        avatarBg: 'bg-amber-500',
+        stake: state.betAmount,
+        cashoutMult: mult,
+        win,
+        isMe: true,
+      });
+      state.topPlayers.sort((a, b) => b.win - a.win);
+      state.topPlayers = state.topPlayers.slice(0, 20);
+
+      showToast(`Đã rút ${fmt(win)} VND (${mult.toFixed(2)}x)!`);
+      renderBetsList();
+      renderActionButton();
+    }
+
+    function enterWaiting() {
+      state.phase = 'waiting';
+      state.phaseStartTime = performance.now();
+      state.multiplier = 1.0;
+      state.planeAwayOffset = 0;
+      state.hasActiveBet = false;
+      state.cashedOutThisRound = false;
+      sound.stopHum();
+
+      el.multiplierOverlay.classList.add('hidden');
+      el.flewAwayText.classList.add('hidden');
+      el.waitingOverlay.classList.remove('hidden');
+      el.multiplierText.style.color = '#ffffff';
+
+      spawnSimulatedPlayers();
+      if (state.hasQueuedBet || state.autoBet) {
+        state.hasQueuedBet = false;
+        placeBetNow();
+      }
+      renderBetsList();
+      renderActionButton();
+    }
+
+    function enterFlying() {
+      state.phase = 'flying';
+      state.phaseStartTime = performance.now();
+      state.crashPoint = generateCrashPoint();
+      state.multiplier = 1.0;
+      state.planeAwayOffset = 0;
+      el.waitingOverlay.classList.add('hidden');
+      el.multiplierOverlay.classList.remove('hidden');
+      el.flewAwayText.classList.add('hidden');
+      el.multiplierText.style.color = '#ffffff';
+      sound.startHum();
+      renderActionButton();
+    }
+
+    function enterCrashed() {
+      state.phase = 'crashed';
+      state.phaseStartTime = performance.now();
+      state.multiplier = state.crashPoint;
+      sound.stopHum();
+      sound.playCrash();
+
+      el.flewAwayText.classList.remove('hidden');
+      el.multiplierText.textContent = `${state.crashPoint.toFixed(2)}x`;
+      el.multiplierText.style.color = '#e50539';
+
+      state.history.unshift(state.crashPoint);
+      if (state.history.length > 40) state.history.pop();
+      saveHistory();
+      renderHistory();
+
+      state.prevPlayers = state.players.slice(0, 20);
+      state.hasActiveBet = false;
+      state.cashedOutThisRound = false;
+      renderBetsList();
+      renderActionButton();
+    }
+
+    function tick(now) {
+      const elapsed = now - state.phaseStartTime;
+
+      if (state.phase === 'waiting') {
+        const pct = Math.max(0, 100 - (elapsed / WAIT_DURATION_MS) * 100);
+        el.waitProgressBar.style.width = `${pct}%`;
+
+        // Trong lúc chờ đặt cược, người chơi vào dần rất tự nhiên
+        const joinProgress = Math.min(1, elapsed / (WAIT_DURATION_MS * 0.92));
+        const eased = 1 - Math.pow(1 - joinProgress, 2.2);
+        const targetNow = Math.floor(state.targetCrowdPlayers * eased);
+        if (targetNow > state.totalCrowdPlayers) {
+          state.totalCrowdPlayers = targetNow;
+          if (now - lastListRender > 120) {
+            lastListRender = now;
+            renderBetsList();
+          }
+        }
+
+        if (elapsed >= WAIT_DURATION_MS) {
+          state.totalCrowdPlayers = state.targetCrowdPlayers;
+          enterFlying();
+        }
+      } else if (state.phase === 'flying') {
+        state.multiplier = Math.exp(elapsed * 0.000145);
+        sound.updateHum(state.multiplier);
+        el.multiplierText.textContent = `${state.multiplier.toFixed(2)}x`;
+
+        // Auto cashout
+        if (state.hasActiveBet && !state.cashedOutThisRound && state.autoBet && state.multiplier >= state.autoCashout) {
+          cashoutNow();
+        }
+
+        // Simulate bot cashouts
+        let anyChanged = false;
+        for (const p of state.players) {
+          if (!p.isMe && p.cashoutMult === null && state.multiplier >= p.targetMult) {
+            p.cashoutMult = p.targetMult;
+            p.win = Math.floor(p.stake * p.targetMult);
+            anyChanged = true;
+          }
+        }
+
+        if (now - lastListRender > 220) {
+          const remaining = Math.max(0, state.totalCrowdPlayers - state.crowdCashedOut);
+          if (remaining > 0) {
+            const rate = Math.min(0.14, 0.02 + state.multiplier * 0.008);
+            const batch = Math.min(remaining, Math.max(1, Math.floor(remaining * rate * Math.random())));
+            state.crowdCashedOut += batch;
+            const avgStake = 140000 + Math.random() * 180000;
+            state.crowdTotalWin += Math.floor(batch * avgStake * state.multiplier);
+          }
+          lastListRender = now;
+          renderBetsList();
+        } else if (anyChanged) {
+          renderBetsList();
+        }
+
+        if (state.hasActiveBet && !state.cashedOutThisRound) {
+          renderActionButton();
+        }
+
+        if (state.multiplier >= state.crashPoint) {
+          enterCrashed();
+        }
+      } else if (state.phase === 'crashed') {
+        state.planeAwayOffset += 12;
+        if (elapsed >= CRASH_PAUSE_MS) {
+          enterWaiting();
+        }
+      }
+
+      drawScene();
+      requestAnimationFrame(tick);
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS
+    // =========================================================================
+    el.actionBtn.addEventListener('click', () => {
+      if (state.phase === 'flying' && state.hasActiveBet && !state.cashedOutThisRound) {
+        cashoutNow();
+      } else if (state.hasQueuedBet || (state.phase === 'waiting' && state.hasActiveBet)) {
+        cancelQueuedOrActiveBet();
+      } else if (state.phase === 'waiting') {
+        placeBetNow();
+      } else {
+        state.hasQueuedBet = true;
+        renderActionButton();
+      }
+    });
+
+    el.minusBtn.addEventListener('click', () => {
+      state.betAmount = Math.max(5000, state.betAmount - 5000);
+      el.betInput.value = fmt(state.betAmount);
+      renderActionButton();
+    });
+
+    el.plusBtn.addEventListener('click', () => {
+      state.betAmount = Math.min(10000000, state.betAmount + 5000);
+      el.betInput.value = fmt(state.betAmount);
+      renderActionButton();
+    });
+
+    el.betInput.addEventListener('change', () => {
+      const n = Number(String(el.betInput.value).replace(/[^\d]/g, ''));
+      state.betAmount = Number.isFinite(n) && n >= 1000 ? n : 25000;
+      el.betInput.value = fmt(state.betAmount);
+      renderActionButton();
+    });
+
+    el.presetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.betAmount = Number(btn.dataset.preset);
+        el.betInput.value = fmt(state.betAmount);
+        renderActionButton();
+      });
+    });
+
+    el.tabManual.addEventListener('click', () => {
+      el.tabManual.className = 'px-5 py-1 rounded-full text-[12px] font-semibold bg-[#2c2d30] text-white transition cursor-pointer';
+      el.tabAuto.className = 'px-5 py-1 rounded-full text-[12px] font-semibold text-neutral-400 hover:text-white transition cursor-pointer';
+      el.autoControls.classList.add('hidden');
+    });
+
+    el.tabAuto.addEventListener('click', () => {
+      el.tabAuto.className = 'px-5 py-1 rounded-full text-[12px] font-semibold bg-[#2c2d30] text-white transition cursor-pointer';
+      el.tabManual.className = 'px-5 py-1 rounded-full text-[12px] font-semibold text-neutral-400 hover:text-white transition cursor-pointer';
+      el.autoControls.classList.remove('hidden');
+    });
+
+    el.autoBetToggle.addEventListener('click', () => {
+      state.autoBet = !state.autoBet;
+      el.autoBetToggle.classList.toggle('bg-[#28a909]', state.autoBet);
+      el.autoBetToggle.classList.toggle('bg-[#2c2d30]', !state.autoBet);
+      el.autoBetKnob.style.transform = state.autoBet ? 'translateX(20px)' : 'translateX(0)';
+    });
+
+    el.autoCashoutInput.addEventListener('change', () => {
+      const val = Number(el.autoCashoutInput.value);
+      state.autoCashout = Number.isFinite(val) && val >= 1.1 ? val : 2.0;
+      el.autoCashoutInput.value = state.autoCashout.toFixed(2);
+    });
+
+    el.listTabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeListTab = btn.dataset.listTab;
+        el.listTabBtns.forEach((b) => {
+          const active = b === btn;
+          b.className = active
+            ? 'list-tab-btn py-1 rounded-full bg-[#2c2d30] text-white transition cursor-pointer'
+            : 'list-tab-btn py-1 rounded-full text-neutral-400 hover:text-white transition cursor-pointer';
+        });
+        renderBetsList();
+      });
+    });
+
+    // History dropdown
+    el.historyToggleBtn.addEventListener('click', () => el.historyDropdown.classList.toggle('hidden'));
+    el.closeHistoryBtn.addEventListener('click', () => el.historyDropdown.classList.add('hidden'));
+
+    // Menu dropdown
+    el.menuBtn.addEventListener('click', () => el.menuDropdown.classList.toggle('hidden'));
+    el.userBadgeBtn.addEventListener('click', () => el.menuDropdown.classList.toggle('hidden'));
+
+    el.soundToggleBtn.addEventListener('click', () => {
+      sound.muted = !sound.muted;
+      try { localStorage.setItem(STORAGE_KEYS.MUTED, String(sound.muted)); } catch {}
+      el.soundToggleBtn.textContent = sound.muted ? 'TẮT' : 'BẬT';
+      if (sound.muted) sound.stopHum();
+    });
+
+    // Auth modal
+    function showAuthTab(tab) {
+      el.authError.classList.add('hidden');
+      const isLogin = tab === 'login';
+      el.loginForm.classList.toggle('hidden', !isLogin);
+      el.registerForm.classList.toggle('hidden', isLogin);
+      el.authTabLogin.className = isLogin
+        ? 'py-2 rounded-full bg-[#e50539] text-white transition cursor-pointer'
+        : 'py-2 rounded-full text-neutral-400 hover:text-white transition cursor-pointer';
+      el.authTabRegister.className = !isLogin
+        ? 'py-2 rounded-full bg-[#e50539] text-white transition cursor-pointer'
+        : 'py-2 rounded-full text-neutral-400 hover:text-white transition cursor-pointer';
+    }
+
+    function showAuthError(msg) {
+      el.authError.textContent = msg;
+      el.authError.classList.remove('hidden');
+    }
+
+    el.authTabLogin.addEventListener('click', () => showAuthTab('login'));
+    el.authTabRegister.addEventListener('click', () => showAuthTab('register'));
+    el.guestPlayBtn.addEventListener('click', () => applyUserSession(null, true));
+
+    el.logoutBtn.addEventListener('click', () => {
+      saveCurrentUser(null);
+      el.menuDropdown.classList.add('hidden');
+      el.authModal.classList.remove('hidden');
+      showAuthTab('login');
+    });
+
+    el.loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const username = el.loginUsername.value.trim();
+      const password = el.loginPassword.value.trim();
+      if (!username || !password) return showAuthError('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.');
+      const users = loadUsers();
+      if (!users[username]) return showAuthError('Tài khoản không tồn tại.');
+      if (users[username].password !== password) return showAuthError('Mật khẩu không đúng.');
+      applyUserSession(username, false);
+      showToast(`Chào mừng ${username}!`);
+    });
+
+    el.registerForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const username = el.regUsername.value.trim();
+      const password = el.regPassword.value.trim();
+      const confirm = el.regConfirmPassword.value.trim();
+      if (!username || !password) return showAuthError('Vui lòng nhập đầy đủ thông tin.');
+      if (password.length < 4) return showAuthError('Mật khẩu tối thiểu 4 ký tự.');
+      if (password !== confirm) {
+        el.regConfirmPassword.focus();
+        return showAuthError('Mật khẩu xác nhận không khớp.');
+      }
+      const users = loadUsers();
+      if (users[username]) {
+        if (users[username].password === password) {
+          applyUserSession(username, false);
+          showToast(`Đã đăng nhập ${username}!`);
+          return;
+        }
+        return showAuthError('Mật khẩu không đúng.');
+      }
+      users[username] = { password, balance: 0, isAdmin: false };
+      saveUsers(users);
+      applyUserSession(username, false);
+      showToast(`Đăng ký thành công!`);
+    });
+
+    // Admin panel
+    el.openAdminBtn.addEventListener('click', () => {
+      el.menuDropdown.classList.add('hidden');
+      el.adminTargetUser.value = state.currentUser || 'Toan';
+      el.adminModal.classList.remove('hidden');
+    });
+    el.closeAdminBtn.addEventListener('click', () => el.adminModal.classList.add('hidden'));
+
+    function handleAdminBalance(mode) {
+      const target = el.adminTargetUser.value.trim() || state.currentUser || 'Toan';
+      const amount = Number(el.adminAmountInput.value);
+      if (!Number.isFinite(amount) || amount < 0) return showToast('Số tiền không hợp lệ!', true);
+      const users = loadUsers();
+      if (!users[target]) return showToast(`Không tìm thấy tài khoản "${target}"`, true);
+      users[target].balance = mode === 'add' ? (Number(users[target].balance) || 0) + amount : amount;
+      saveUsers(users);
+      if (state.currentUser === target) {
+        state.balance = users[target].balance;
+        renderBalance();
+      }
+      showToast(`Đã cập nhật số dư ${target}: ${fmt(users[target].balance)} VND`);
+    }
+
+    el.adminAddBalanceBtn.addEventListener('click', () => handleAdminBalance('add'));
+    el.adminSetBalanceBtn.addEventListener('click', () => handleAdminBalance('set'));
+
+    function applyForcedX(val) {
+      const num = Number(val);
+      if (!Number.isFinite(num) || num < 1) return showToast('Hệ số X phải ≥ 1.00', true);
+      if (state.phase === 'flying' && num >= state.multiplier) {
+        state.crashPoint = num;
+        el.adminForceCrashStatus.textContent = `Đã đổi điểm bay vòng này: ${num.toFixed(2)}x`;
+      } else {
+        state.forcedCrashPoint = num;
+        el.adminForceCrashStatus.textContent = `Đã đặt trước vòng sau: ${num.toFixed(2)}x`;
+      }
+      showToast(`Đã đặt X = ${num.toFixed(2)}x`);
+    }
+
+    el.adminForceCrashBtn.addEventListener('click', () => applyForcedX(el.adminForceCrashInput.value));
+    el.adminClearCrashBtn.addEventListener('click', () => {
+      state.forcedCrashPoint = null;
+      el.adminForceCrashInput.value = '';
+      el.adminForceCrashStatus.textContent = 'Chưa đặt (đang chạy ngẫu nhiên)';
+      showToast('Đã chuyển về ngẫu nhiên');
+    });
+    el.adminXPresetBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        el.adminForceCrashInput.value = btn.dataset.forceX;
+        applyForcedX(btn.dataset.forceX);
+      });
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // =========================================================================
+    // 10. BOOT
+    // =========================================================================
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      el.soundToggleBtn.textContent = sound.muted ? 'TẮT' : 'BẬT';
+      if (state.currentUser) {
+        applyUserSession(state.currentUser, false);
+      } else {
+        renderBalance();
+        renderHistory();
+      }
+      enterWaiting();
+      requestAnimationFrame(tick);
+    });
+  </script>
+</body>
+</html>
